@@ -1,0 +1,51 @@
+name: Dependabot Auto Merge
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - labeled
+      - ready_for_review
+      - review_requested
+
+permissions:
+  contents: write
+  pull-requests: write
+  statuses: read
+
+jobs:
+  dependabot:
+    runs-on: ubuntu-latest
+    if: ${{ github.actor == 'dependabot[bot]' }}
+
+    steps:
+      # Step 1: Check out the repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Step 2: Wait for CI checks to pass (optional safety)
+      - name: Wait for all required checks
+        uses: lewagon/wait-on-check-action@v1.3.3
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          check-regexp: ".*"          # Wait for all checks
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          wait-interval: 10
+
+      # Step 3: Auto approve Dependabot PRs
+      - name: Auto approve Dependabot PR
+        uses: hmarr/auto-approve-action@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+        if: ${{ github.actor == 'dependabot[bot]' }}
+
+      # Step 4: Auto merge Dependabot PRs when safe
+      - name: Auto merge Dependabot PR
+        uses: peter-evans/enable-pull-request-automerge@v3
+        if: ${{ github.actor == 'dependabot[bot]' }}
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          pull-request-number: ${{ github.event.pull_request.number }}
+          merge-method: squash
